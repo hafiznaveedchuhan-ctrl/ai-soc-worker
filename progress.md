@@ -4,52 +4,77 @@ Protocol: `CLAUDE.md` §1. Plan of record: `specs/00-final-plan.txt` (v2). Const
 **Append-only:** add a new session block at the bottom; never delete or edit an old (closed) block.
 Only the "READ ME FIRST" box below is rewritten in place, every session.
 
-> ## READ ME FIRST — HANDOFF after SESSION 4 (rewritten 2026-11-18, final for MVP; next = SESSION 5)
+> ## READ ME FIRST — HANDOFF after SESSION 5 (rewritten 2026-11-23; next = SESSION 6)
 >
-> ### A. Status
-> **MVP done.** Features 01–11 are merged (PRs #1–#44); 368 tests pass; coverage ≈ 94%; CI green; **GHCR release pushed** (all 4 images).
+> ### A. Where we are (one minute read)
+> - **The MVP is DONE and merged** (PRs #1–#47):
+>   - 4 microservices in Docker;
+>   - Auth0 login;
+>   - Neon migrated;
+>   - GHCR images pushed;
+>   - 376 tests pass;
+>   - the scope target is met (DECLINE 29/30, leaks 0);
+>   - triage TP recall 8/21.
+> - **Handbook (`../handbook`) side is DONE** (its own sessions): the chat widget (Ask + Triage + decisions) and Auth0 login on `localhost:3000`.
+>   Tested for real with this backend:
+>   - a normal user (fatima) asked a question and got an answer;
+>   - `GET /me` 200, `POST /ask` 200.
+> - **ADR-0013 (merged #47):** a signed-in user WITHOUT a SOC role = `user` → Ask + /me only. Triage, notes, decisions and /alerts need `analyst` or `admin`.
+> - **NOW: feature 12 "live-wazuh" (N3, the FINAL task)** on branch `feat/12-live-wazuh` (pushed, PR NOT opened yet). Status:
+>   - ✅ Wazuh lab repaired and running (indexer green, 187 real alerts).
+>   - ✅ Read-only indexer user `soc_reader` (role `soc_alerts_read`, read on `wazuh-alerts-*` only).
+>     Tested: search 200; write, delete and the security index 403.
+>   - ✅ `LiveSource` in wazuh-mcp, plus `compose.live.yaml` + `make up-live`. wazuh-mcp joins the lab network and reads `https://wazuh.indexer:9200`, with TLS verified against the lab CA.
+>     Live test: 100 real alerts read; `get(id)` ok.
+>   - ✅ `GET /alerts` (gateway, analyst/admin) → `GET /v1/alerts` (agent) → wazuh-mcp `get_new_alerts`. Tested.
+>   - ✅ `backend/lab/` lab TARGET container (sshd + Wazuh agent 4.14.10). It is RUNNING, and its agent is **connected** to the manager.
+>   - ⏳ NEXT:
+>     1. `make lab-bruteforce` → see the new alert (dashboard + `/alerts`);
+>     2. widget Triage on that real alert id (**PAID, ask "haan"**);
+>     3. a handbook prompt for the "Recent lab alerts" list + hide Triage for `user`;
+>     4. VERIFY/ADR-0014/docs → open the PR → Naveed merges.
 >
-> Infrastructure:
-> - **`make up` + `make demo-up`** work end to end in Docker;
-> - **Neon** is migrated (`neondb`, 8 tables);
-> - **Auth0** is configured: tenant `dev-78jlhsubimuljjjn.us.auth0.com`, audience `https://soc-worker-api`;
-> - local runs stay on `AUTH_MODE=dev` until a login frontend exists.
+> ### B. What is RUNNING / must run (Naveed starts 1–3 himself)
+> | # | What | How to start | Port |
+> |---|---|---|---|
+> | 1 | Docker Desktop (engine) | Windows app; wait ~1–2 min | — |
+> | 2 | Handbook MCP (KSoR) | `cd ~/ai-soc/handbook && NODE_OPTIONS="--network-family-autoselection-attempt-timeout=3000" KSOR_ALLOWED_HOSTS=localhost,127.0.0.1,host.docker.internal,localhost:8080,127.0.0.1:8080,host.docker.internal:8080 npm run serve` | 8080 |
+> | 3 | Handbook site + widget | `cd ~/ai-soc/handbook && npm run dev` | 3000 |
+> | 4 | Wazuh lab (3 containers) | `cd ~/ai-soc/wazuh-docker/single-node && docker compose up -d` (**NEVER `down -v`**) | 9200 indexer, 443 dashboard |
+> | 5 | Our 4 services, LIVE mode | `cd ~/ai-soc/soc-worker/backend && make up-live` (fixture mode: `make up`) | 8000 gateway (only public), 8100 agent, 8101 wazuh-mcp, 8102 enrichment-mcp |
+> | 6 | Lab target (alert generator) | `cd ~/ai-soc/soc-worker/backend && make lab-up` | none (lab network only) |
 >
-> Evals:
-> - **scope target met** (DECLINE 29/30, false declines ≤ 10%, leaks 0);
-> - **triage** TP recall 8/21, precision 8/10 (R6c);
-> - ledger $2.56 (OpenAI billing ≈ $0 on the incentivized tier).
+> On 2026-11-23 all 8 containers were running: 4 ai-soc + 3 Wazuh + lab-target.
 >
-> Models: scope + triage = gpt-5-mini (ADR-0011 / 0012); everything else = gpt-5-nano.
+> ### C. The architecture in one picture
+> ```
+> Browser :3000 (widget) --Auth0 login--> token in browser
+>   → :8000 api-gateway (JWT + role check, DB, unmask for analyst)
+>     → :8100 agent-service (AI worker; OpenAI with MASKED data only)
+>         → :8101 wazuh-mcp  → Wazuh indexer :9200 (read-only soc_reader)   [only wazuh-mcp joins the lab network]
+>         → :8080 handbook MCP (KSoR answers + citations)
+>         → :8102 enrichment-mcp → AbuseIPDB (public IPs only; key optional)
+> ```
 >
-> `specs/DOD-CHECK.md`: 8/9 ✅. Item 1 waits on Naveed's VERIFY checks.
+> ### D. Settings and facts (never print `.env` values; names only)
+> - **`backend/.env`:**
+>   - `AUTH_MODE=auth0`, `AUTH0_DOMAIN=dev-78jlhsubimuljjjn.us.auth0.com`, `AUTH0_AUDIENCE=https://soc-worker-api`;
+>   - `CORS_ORIGINS=https://ai-soc-handbook.vercel.app,http://localhost:3000`;
+>   - `WAZUH_INDEXER_URL=https://wazuh.indexer:9200`, `WAZUH_INDEXER_USER=soc_reader`, `WAZUH_INDEXER_PASSWORD` (generated, never shown), `WAZUH_INDEXER_CA`;
+>   - OpenAI, Tavily and DB keys.
+> - **Lab CA:** a copy at `backend/lab/certs/root-ca.pem` (gitignored, chmod 644), taken with `docker cp single-node-wazuh.indexer-1:/usr/share/wazuh-indexer/config/certs/root-ca.pem`.
+> - **Lab admin user:** the demo default `admin/SecretPassword` (public, in the lab repo), used only to create `soc_reader`.
+> - **Gateway database:** Docker = **local SQLite** (`SOC_DB_URL_DOCKER` unset). Neon is migrated (8 tables in `neondb`) but not yet wired into Docker. This is a small follow-up.
+> - **Models:** scope + triage = gpt-5-mini; the rest = gpt-5-nano. Ledger $2.56 (OpenAI bills ≈ $0 on the incentivized tier).
 >
-> ### B. Start session 5 (Claude)
-> 1. Read this box.
-> 2. `git checkout main && git pull`, then `cd backend && uv sync --all-packages && make check` → 368 passed.
-> 3. Push guard: push AND `gh pr create` go inside `if [ -z "$(gh pr list --head $B --state merged)" ]`.
-> 4. **Handbook for Docker/evals.** Start it with:
->    ```
->    NODE_OPTIONS="--network-family-autoselection-attempt-timeout=3000" KSOR_ALLOWED_HOSTS=localhost,127.0.0.1,host.docker.internal,localhost:8080,127.0.0.1:8080,host.docker.internal:8080 npm run serve
->    ```
-> 5. **Paid runs:**
->    - run them detached, with `--concurrency 5`;
->    - run them from the MAIN folder, because a worktree has no `.env`;
->    - ask Naveed for "haan" first.
->
-> ### C. Next (after the MVP)
-> | # | Task | Who |
-> |---|---|---|
-> | N1 | TP recall: the R6c Diagnostics → prompt/rule work, or ADR-0013 (note_reviewer → gpt-5-mini) | Claude + Naveed "haan" |
-> | N2 | Auth0 post-login Action for roles (`specs/08-api-gateway/AUTH0-SETUP.md`) | Naveed |
-> | N3 | Phase 1 B/C: wazuh-mcp reads LIVE Wazuh alerts (the lab is at `../wazuh-docker/single-node`; never `down -v`) | plan first |
-> | N4 | Phase 4: the handbook chat widget + login (then `AUTH_MODE=auth0`) | plan first |
-> | N5 | Phase 8: Azure deploy from the GHCR images | plan first |
->
-> ### D. Waiting on Naveed
-> 1. **Rotate the Tavily key** (pasted in chat) and the old OpenAI/Anthropic keys.
-> 2. Verify VERIFY.md 02–11 (DoD item 1).
-> 3. N2 (Auth0 roles Action).
+> ### E. Rules (CLAUDE.md wins)
+> - Roman Urdu, short.
+> - No paid call without "haan".
+> - `../handbook` is READ ONLY; Naveed allowed repairs in `../wazuh-docker`, but never `down -v`.
+> - **Push guard:** push AND `gh pr create` go INSIDE `if [ -z "$(gh pr list --head $B --state merged)" ]`.
+> - **Paid runs:** run them detached, from the MAIN folder (a worktree has no `.env`).
+> - The shell safety check blocks heredocs that contain `rm -rf …`: write such files with the Write tool.
+> - Always read `../handbook/progress.md` at session start (memory: handbook-is-partner).
 
 ---
 
@@ -607,3 +632,69 @@ N1 (TP recall, from the R6c Diagnostics), or Naveed picks the next phase (N3, N4
 
 ## Naveed's manual actions needed
 See the box, section D.
+
+
+---
+
+## Session 5 — 2026-11-21 / 2026-11-23
+
+## Last updated (ISO date-time, session number)
+2026-11-23 · session 5 (context almost full; Naveed clears it after this).
+
+## Done this session (items + files + commit hashes)
+- **Widget ↔ backend wiring**
+  - `.env`: `AUTH_MODE=auth0`; CORS adds localhost:3000.
+  - The first real login hit 403 "no role" → **ADR-0013**: no role = `user` (Ask + /me). PR #47, merged.
+  - fatima's Ask worked end to end.
+  - `specs/HANDBOOK-WIDGET-PROMPT.txt`: PR #46.
+- **Feature 12 live-wazuh** (branch `feat/12-live-wazuh`)
+  - `a41c3c4`: LiveSource, settings, `compose.live.yaml`, `make up-live`, `.env.example` names, 7 offline tests.
+  - `9c4f86b`: `GET /alerts` (gateway) + `GET /v1/alerts` (agent) + `McpWazuh.list_new`, 1 test. 376 pass.
+  - (this commit) `backend/lab/{Dockerfile.target,target-entrypoint.sh,compose.yaml}` + make targets `lab-up`, `lab-bruteforce`, `lab-adduser`, `lab-down`; progress.md.
+- **Wazuh lab**
+  - It started with a plain `docker compose up -d`. The 11-day-old failure was a missing config file at that time; no file needed a repair.
+  - `soc_reader` user, role and mapping were created through the Security REST API.
+- **Memory:**
+  - handbook-is-partner;
+  - next-phase-order;
+  - guard nuance.
+
+## Current state (feature table 01–10: not started / intent / spec / plan / tasks / implementing / verified)
+- 01 verified.
+- 02–11 done, VERIFY filled.
+- **12 live-wazuh:** implementing. About 70%: Phases 0–3 done, Phase 4 container running and its agent connected, Phases 5–6 pending.
+
+## Decisions taken (link ADRs)
+- **ADR-0013:** user role, accepted.
+- **N3 plan approved:** `~/.claude/plans/ok-ma-5-mnt-quirky-dove-of-dad72ae8-a89c-468e-9767-d75328a339e4.md`.
+- **Naveed's choices:** lab repair allowed; a lab target container; a dedicated read-only user.
+- **TLS:** read the indexer by its cert name `wazuh.indexer` on the lab network (no TLS bypass).
+
+## Errors hit + fixes
+1. The handbook MCP gave 421 to containers → start it with `KSOR_ALLOWED_HOSTS` (and `NODE_OPTIONS`).
+2. Docker Desktop not yet ready → just retry `make up`.
+3. The indexer cert is not valid for 127.0.0.1 → join the lab network and use `wazuh.indexer`.
+4. The CA copy was 0400 → the uid 10001 container could not read it → chmod 644.
+5. A session cut mid-build of lab-target (it finished; the container runs).
+
+## Pending / blocked (reason + who acts: Naveed or Claude)
+See the box, section A "NEXT", in order. Smaller items:
+- **Claude:** wire Neon for the Docker gateway.
+- **Naveed:** in the handbook, hide Triage for `user` and add the alerts list (prompt to be written); rotate the Tavily key.
+
+## Eval results so far (numbers)
+Unchanged since session 4 (R6c / P3). Ledger $2.56.
+
+## Exact next step for the next session
+1. Check that the services in the box, section B, are up.
+2. `cd backend && make lab-bruteforce`.
+3. Wait about 1 min.
+4. Check the new sshd alert (rules 5710/5760/5763) in the dashboard (https://localhost) and via `/alerts` (the widget's admin token, or a test token).
+5. Ask Naveed "haan" → Triage that alert id in the widget → show the note.
+6. Then Phase 5 prompt + VERIFY + ADR-0014 + PR.
+
+## Naveed's manual actions needed
+1. Start items 1–4 of section B (or ask Claude to start 4–6).
+2. Merge the feature-12 PR when it opens.
+3. Give the handbook session the next prompt (alerts list + hide Triage for user).
+4. Rotate the Tavily and old OpenAI/Anthropic keys.

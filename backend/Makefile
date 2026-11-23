@@ -9,7 +9,7 @@ TESTS := packages/soc-shared/tests packages/ksor-client/tests evals/tests tests 
 
 .PHONY: help dev test cov lint fmt typecheck check eval-dry eval-stats eval-review eval-recordings \
         demo-masking demo-mcp demo-enrichment-live serve-wazuh-mcp serve-enrichment-mcp clean \
-        eval eval-pilot eval-estimate demo-handbook demo-ask demo-triage docker-build up up-live down trivy demo-up
+        eval eval-pilot eval-estimate demo-handbook demo-ask demo-triage docker-build up up-live lab-up lab-bruteforce lab-adduser lab-down down trivy demo-up
 
 help: ## Show this list
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*## "}{printf "  %-15s %s\n", $$1, $$2}'
@@ -101,6 +101,15 @@ up: ## Start all services; gateway on http://127.0.0.1:8000 (dev auth); SQLite v
 
 up-live: ## Start all services with wazuh-mcp in LIVE mode (reads the Wazuh lab indexer read-only; lab must run)
 	GIT_SHA=$(GIT_SHA) docker compose -f compose.yaml -f compose.live.yaml up -d --build && docker compose ps
+
+lab-up: ## Start the lab TARGET (sshd + Wazuh agent) on the Wazuh lab network (lab must run)
+	docker compose -f lab/compose.yaml up -d --build lab-target
+lab-bruteforce: ## Make ~12 failed SSH logins on lab-target -> real Wazuh alerts (sshd 5710/5760/5763)
+	docker compose -f lab/compose.yaml --profile attack run --rm lab-attacker
+lab-adduser: ## Create a local user on lab-target -> real Wazuh alert (new user, rule 5902)
+	docker compose -f lab/compose.yaml exec lab-target useradd -m "lab-$$(date +%s)"
+lab-down: ## Stop ONLY our lab target (never touches the Wazuh lab itself)
+	docker compose -f lab/compose.yaml down
 
 down: ## Stop all services (keeps volumes; never use -v on shared stacks)
 	docker compose down
