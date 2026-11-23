@@ -43,6 +43,8 @@ async def _call(target: Target, tool: str, args: dict[str, Any]) -> dict[str, An
 class WazuhPort(Protocol):
     async def get_alert(self, alert_id: str) -> dict[str, Any]: ...
 
+    async def list_new(self, since: str, min_level: int, limit: int) -> dict[str, Any]: ...
+
 
 class EnrichmentPort(Protocol):
     async def ip_reputation(self, ip: str) -> dict[str, Any]: ...
@@ -69,6 +71,11 @@ class McpWazuh:
 
     async def get_alert(self, alert_id: str) -> dict[str, Any]:
         return await _call(self.target, "get_alert", {"alert_id": alert_id})
+
+    async def list_new(self, since: str, min_level: int, limit: int) -> dict[str, Any]:
+        """Alert SUMMARIES (id, time, rule, level, description, agent) — feature 12, widget list."""
+        args = {"since": since, "min_level": min_level, "limit": limit}
+        return await _call(self.target, "get_new_alerts", args)
 
 
 @dataclass

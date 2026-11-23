@@ -310,3 +310,26 @@ def test_alembic_migration_matches_models(tmp_path: Path, monkeypatch: pytest.Mo
     cfg.set_main_option("script_location", str(here / "migrations"))
     command.upgrade(cfg, "head")
     command.check(cfg)  # raises if the models and the migrations disagree
+
+
+async def test_recent_alerts_list_for_staff_only(tmp_path: Path) -> None:
+    """Feature 12: the widget's Triage list. Summaries only, analyst/admin only, no LLM call."""
+    c, _ = gateway(tmp_path, {})
+    async with c:
+        r = await c.get("/alerts?hours=720&min_level=10&limit=5", headers=DEV)
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert 1 <= body["count"] <= 5
+        first = body["alerts"][0]
+        assert set(first) == {
+            "id",
+            "timestamp",
+            "rule_id",
+            "rule_level",
+            "rule_description",
+            "agent_name",
+        }  # no full_log, no data fields
+        assert all(a["rule_level"] >= 10 for a in body["alerts"])
+        user = {"X-Dev-User": "fatima:user"}
+        assert (await c.get("/alerts", headers=user)).status_code == 403  # ADR-0013
+        assert (await c.get("/alerts?hours=0", headers=DEV)).status_code == 422

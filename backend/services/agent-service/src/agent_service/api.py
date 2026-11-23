@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from soc_shared.models import AskAnswer, LlmUsage, TriageNote
 
 from agent_service.agents_build import AgentSet
-from agent_service.deps import Deps
+from agent_service.deps import Deps, PortError
 from agent_service.flows import FlowConfig, FlowResult, run_ask, run_ask_streamed, run_triage
 
 
@@ -110,6 +110,14 @@ def create_app(agent_set: AgentSet, cfg: FlowConfig, deps: Deps, internal_token:
             else:
                 yield ServerSentEvent(data=chunk, event="delta")
         yield ServerSentEvent(raw_data="[DONE]", event="done")
+
+    @app.get("/v1/alerts", dependencies=[Depends(check_token)])
+    async def alerts(since: str, min_level: int = 3, limit: int = 20) -> dict[str, Any]:
+        """Recent alert summaries from wazuh-mcp (fixture or LIVE). No LLM, no cost (feature 12)."""
+        try:
+            return await deps.wazuh.list_new(since, min_level, limit)
+        except PortError as exc:
+            raise HTTPException(502, f"alerts unavailable: {exc}") from exc
 
     @app.post("/v1/triage", response_model=FlowResponse, dependencies=[Depends(check_token)])
     async def triage(req: TriageRequest) -> FlowResponse:

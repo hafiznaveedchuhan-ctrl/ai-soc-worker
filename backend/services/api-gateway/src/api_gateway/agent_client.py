@@ -28,6 +28,16 @@ class AgentClient:
         data: dict[str, Any] = r.json()
         return data
 
+    async def alerts(self, since: str, min_level: int, limit: int) -> dict[str, Any]:
+        r = await self._http.get(
+            "/v1/alerts",
+            headers=self._headers,
+            params={"since": since, "min_level": min_level, "limit": limit},
+        )
+        r.raise_for_status()
+        data: dict[str, Any] = r.json()
+        return data
+
     async def triage(
         self, alert_id: str, user_id: str, analyst_context: str, approve: bool
     ) -> dict[str, Any]:
