@@ -1,0 +1,17 @@
+# Lab TARGET (feature 12): a small Debian host with sshd + rsyslog + the official Wazuh agent 4.14.10,
+# enrolled to the lab manager. Used ONLY to create real alerts inside Docker networks. Never exposed.
+FROM debian:bookworm-slim
+ARG WAZUH_VERSION=4.14.10-1
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        openssh-server rsyslog curl gnupg ca-certificates procps lsb-release \
+    && curl -fsSL https://packages.wazuh.com/key/GPG-KEY-WAZUH | gpg --dearmor -o /usr/share/keyrings/wazuh.gpg \
+    && echo "deb [signed-by=/usr/share/keyrings/wazuh.gpg] https://packages.wazuh.com/4.x/apt/ stable main" \
+        > /etc/apt/sources.list.d/wazuh.list \
+    && apt-get update \
+    && WAZUH_MANAGER="wazuh.manager" WAZUH_AGENT_NAME="lab-target" apt-get install -y wazuh-agent=${WAZUH_VERSION} \
+    && apt-get clean \
+    && mkdir -p /run/sshd \
+    && useradd -m -s /bin/bash labuser && echo 'labuser:LabOnly-NotSecret-1' | chpasswd
+COPY target-entrypoint.sh /usr/local/bin/target-entrypoint.sh
+RUN chmod +x /usr/local/bin/target-entrypoint.sh
+ENTRYPOINT ["/usr/local/bin/target-entrypoint.sh"]
