@@ -14,7 +14,7 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel
 
 from wazuh_mcp.settings import WazuhMcpSettings
-from wazuh_mcp.sources import AlertSource, FixtureSource, LiveSource
+from wazuh_mcp.sources import AlertSource, FixtureSource, IndexerError, LiveSource
 
 ALERT_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 READ_ONLY = ToolAnnotations(
@@ -52,7 +52,10 @@ def build_server(source: AlertSource) -> MCPServer:
         """
         if not ALERT_ID_RE.fullmatch(alert_id):
             raise ToolError("invalid alert_id: use letters, digits, '.', '_' or '-' (max 64)")
-        alert = source.get(alert_id)
+        try:
+            alert = source.get(alert_id)
+        except IndexerError as exc:
+            raise ToolError(str(exc)) from exc
         if alert is None:
             raise ToolError(f"alert not found: {alert_id}")
         return alert.model_dump(mode="json", exclude_none=True)
@@ -70,7 +73,10 @@ def build_server(source: AlertSource) -> MCPServer:
             raise ToolError("min_level must be 0-15")
         if not 1 <= limit <= MAX_LIMIT:
             raise ToolError(f"limit must be 1-{MAX_LIMIT}")
-        hits = source.since(since, min_level)[-limit:]
+        try:
+            hits = source.since(since, min_level)[-limit:]
+        except IndexerError as exc:
+            raise ToolError(str(exc)) from exc
         return AlertList(
             count=len(hits),
             alerts=[
@@ -90,4 +96,13 @@ def build_server(source: AlertSource) -> MCPServer:
 
 
 def source_from(settings: WazuhMcpSettings) -> AlertSource:
-    return FixtureSource(settings.fixtures_dir) if settings.mode == "fixture" else LiveSource()
+    if settings.mode == "fixture":
+        return FixtureSource(settings.fixtures_dir)
+    return LiveSource(
+        settings.indexer_url,
+        settings.indexer_user,
+        settings.indexer_password.get_secret_value(),
+        ca=settings.indexer_ca,
+        index=settings.indexer_index,
+        timeout_s=settings.indexer_timeout_s,
+    )

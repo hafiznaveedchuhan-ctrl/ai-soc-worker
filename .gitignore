@@ -37,3 +37,6 @@ backend/.agent-sessions.sqlite
 
 # Naveed's OpenAI billing screenshots + usage CSV (account/project/key ids) — private, never committed
 openai expense/
+
+# Wazuh lab CA (public cert, but machine-specific; copied from the indexer container)
+backend/lab/certs/

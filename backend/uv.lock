@@ -2100,12 +2100,14 @@ name = "wazuh-mcp"
 version = "0.1.0"
 source = { editable = "services/wazuh-mcp" }
 dependencies = [
+    { name = "httpx" },
     { name = "mcp" },
     { name = "soc-shared" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "httpx", specifier = ">=0.28.1" },
     { name = "mcp", specifier = "==2.3.0" },
     { name = "soc-shared", editable = "packages/soc-shared" },
 ]
