@@ -9,8 +9,10 @@ they are in his own SIEM — but the AI never did).
 import re
 import uuid
 from collections.abc import AsyncIterable
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
+import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.sse import EventSourceResponse, ServerSentEvent
@@ -238,6 +240,20 @@ def create_app(
             event="final",
         )
         yield ServerSentEvent(raw_data="[DONE]", event="done")
+
+    @app.get("/alerts")
+    async def alerts(
+        user: User = Depends(staff_limited), hours: int = 24, min_level: int = 3, limit: int = 20
+    ) -> dict[str, Any]:
+        """Recent Wazuh alerts for the widget's Triage list (analyst/admin only, ADR-0013/0014).
+        Summaries only (no full_log); no LLM call."""
+        if not (1 <= hours <= 24 * 30 and 0 <= min_level <= 15 and 1 <= limit <= 100):
+            raise HTTPException(422, "hours 1-720, min_level 0-15, limit 1-100")
+        since = (datetime.now(UTC) - timedelta(hours=hours)).isoformat()
+        try:
+            return await agent.alerts(since, min_level, limit)
+        except httpx.HTTPError as exc:
+            raise HTTPException(502, "alerts unavailable") from exc
 
     @app.post("/triage/{alert_id}")
     async def triage(

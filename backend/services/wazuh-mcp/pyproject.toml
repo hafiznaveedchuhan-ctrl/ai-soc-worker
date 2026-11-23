@@ -5,6 +5,7 @@ description = "Read-only SIEM data access (MCP server): Wazuh alerts, fixture mo
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "httpx>=0.28.1",
     "mcp==2.3.0",
     "soc-shared",
 ]
