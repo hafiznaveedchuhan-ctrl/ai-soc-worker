@@ -20,8 +20,7 @@ services:
       - >
         apt-get update -qq && apt-get install -y -qq sshpass openssh-client >/dev/null &&
         for i in $$(seq 1 ${ATTEMPTS:-12}); do
-          sshpass -p "wrong-$$i" ssh -o StrictHostKeyChecking=no -o ConnectTimeout=3
-            -o PreferredAuthentications=password ${LAB_USER:-admin}@lab-target true 2>/dev/null || true;
+          sshpass -p "wrong-$$i" ssh -o StrictHostKeyChecking=no -o ConnectTimeout=3 -o PreferredAuthentications=password ${LAB_USER:-admin}@lab-target true 2>/dev/null || true;
         done; echo "sent ${ATTEMPTS:-12} failed logins as ${LAB_USER:-admin}"
 
 networks:
