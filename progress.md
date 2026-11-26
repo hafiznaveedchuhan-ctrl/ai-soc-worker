@@ -4,7 +4,7 @@ Protocol: `CLAUDE.md` §1. Plan of record: `specs/00-final-plan.txt` (v2). Const
 **Append-only:** add a new session block at the bottom; never delete or edit an old (closed) block.
 Only the "READ ME FIRST" box below is rewritten in place, every session.
 
-> ## READ ME FIRST — HANDOFF after SESSION 5 (rewritten 2026-11-23; next = SESSION 6)
+> ## READ ME FIRST — HANDOFF after SESSION 6 (rewritten 2026-11-26; next = SESSION 7)
 >
 > ### A. Where we are (one minute read)
 > - **The MVP is DONE and merged** (PRs #1–#47):
@@ -28,11 +28,16 @@ Only the "READ ME FIRST" box below is rewritten in place, every session.
 >     Live test: 100 real alerts read; `get(id)` ok.
 >   - ✅ `GET /alerts` (gateway, analyst/admin) → `GET /v1/alerts` (agent) → wazuh-mcp `get_new_alerts`. Tested.
 >   - ✅ `backend/lab/` lab TARGET container (sshd + Wazuh agent 4.14.10). It is RUNNING, and its agent is **connected** to the manager.
+>   - ✅ Session 6: lab bugs fixed (attacker ssh line, agent reads auth.log, key volume); real alerts 5710/5503/
+>     **5712 brute force L10**/5551/5902; `make lab-alerts` + `make demo-live` (FREE); live Triage of 5712 = **ok**
+>     (TP, High, T1110, 7 KSOR citations, $0.016). ADR-0014 + `specs/12-live-wazuh/` VERIFY filled.
+>     Branch `feat/12-live-wazuh-part3` → PR (Naveed merges).
 >   - ⏳ NEXT:
->     1. `make lab-bruteforce` → see the new alert (dashboard + `/alerts`);
->     2. widget Triage on that real alert id (**PAID, ask "haan"**);
->     3. a handbook prompt for the "Recent lab alerts" list + hide Triage for `user`;
->     4. VERIFY/ADR-0014/docs → open the PR → Naveed merges.
+>     1. Naveed verifies VERIFY.md 12 (rows 7–8 in the widget need his login) and merges the PR;
+>     2. handbook session builds the "Recent lab alerts" list + hides Triage for `user` (prompt given, in progress);
+>     3. Claude TEACHES the whole system in baby steps (memory: finish-then-teach);
+>     4. smaller: "handbook unavailable" user text; Neon for the Docker gateway; production deploy.
+>   - ⚠ `npm run serve` MUST have `KSOR_ALLOWED_HOSTS` (section B row 2) — without it Triage is withheld (421).
 >
 > ### B. What is RUNNING / must run (Naveed starts 1–3 himself)
 > | # | What | How to start | Port |
@@ -44,7 +49,7 @@ Only the "READ ME FIRST" box below is rewritten in place, every session.
 > | 5 | Our 4 services, LIVE mode | `cd ~/ai-soc/soc-worker/backend && make up-live` (fixture mode: `make up`) | 8000 gateway (only public), 8100 agent, 8101 wazuh-mcp, 8102 enrichment-mcp |
 > | 6 | Lab target (alert generator) | `cd ~/ai-soc/soc-worker/backend && make lab-up` | none (lab network only) |
 >
-> On 2026-11-23 all 8 containers were running: 4 ai-soc + 3 Wazuh + lab-target.
+> Order matters: 4 (Wazuh lab) before 5 (`make up-live`) and 6. The Wazuh lab does NOT auto-start after a Docker restart.
 >
 > ### C. The architecture in one picture
 > ```
@@ -698,3 +703,51 @@ Unchanged since session 4 (R6c / P3). Ledger $2.56.
 2. Merge the feature-12 PR when it opens.
 3. Give the handbook session the next prompt (alerts list + hide Triage for user).
 4. Rotate the Tavily and old OpenAI/Anthropic keys.
+
+---
+
+## Session 6 — 2026-11-25 / 2026-11-26
+
+## Last updated (ISO date-time, session number)
+2026-11-26 · session 6.
+
+## Done this session (items + files + commit hashes)
+- `make up` error = a stray `cd` at the top of `backend/compose.yaml` → restored (not committed; file unchanged).
+- Lab fixes (`b541edd`): attacker ssh command split by YAML (0 logins); agent did not monitor auth.log; sshd via syslog.
+- `fdb3d3f`: key volume `lab-target-keys` (rebuild stays agent 001); `make lab-alerts`, `make demo-live`;
+  TriageNote drops "not in this record" from citations + prompt line + 2 tests; ADR-0014; specs/12 INTENT/spec/plan/tasks;
+  `specs/HANDBOOK-ALERTS-PROMPT.txt` (Naveed gave it to the handbook session).
+- (this commit) `specs/12-live-wazuh/VERIFY.md`, PHR-0019, progress.md. PR opened for `feat/12-live-wazuh-part3`.
+- Memory: finish-then-teach.
+
+## Current state (feature table 01–10: not started / intent / spec / plan / tasks / implementing / verified)
+- 01 verified; 02–11 done, VERIFY filled.
+- **12 live-wazuh:** implemented, VERIFY filled (Naveed verifies). T12-11 (widget list) = handbook session.
+
+## Decisions taken (link ADRs)
+- ADR-0014 written (read-only indexer user, verified TLS via lab network, lab target, key volume).
+- Absence phrase in citations is dropped, never accepted as a citation (rule (c) unchanged).
+
+## Errors hit + fixes
+1. compose.yaml `cd#` typo → restore.  2. Wazuh lab not auto-started after a Docker restart → `docker compose up -d`.
+3. attacker apt-get hung once → removed the container, re-ran.  4. YAML folded line split → one line.
+5. agent had no auth.log localfile → entrypoint adds it.  6. re-enroll risk → key volume.
+7. Triage run 1: "not in this record" as a citation → clean-up.  8. Triage run 2: handbook 421 (serve without
+   KSOR_ALLOWED_HOSTS) → Naveed restarted it with the full command.
+
+## Pending / blocked (reason + who acts: Naveed or Claude)
+- Naveed: verify VERIFY 12 rows 7–8 in the widget; merge the PR; rotate keys.
+- Handbook session: alert list + hide Triage for `user`.
+- Claude: teach in baby steps; "handbook unavailable" text; Neon for the Docker gateway.
+
+## Eval results so far (numbers)
+Unchanged (R6c / P3). Paid this session: $0.0458 (3 live Triage runs). Docker agent ledger $0.111; host ledger $2.56.
+
+## Exact next step for the next session
+Check the PR is merged (`gh pr list --head feat/12-live-wazuh-part3 --state merged`); if yes, new branch from main for
+any change. Then the baby-step lesson for Naveed (start with section B of the box, one row at a time).
+
+## Naveed's manual actions needed
+1. Widget: login as admin → Triage tab → id from `make demo-live` → Triage (paid) → fill VERIFY §5.
+2. Merge the feature-12 PR.  3. Rotate the Tavily and old OpenAI/Anthropic keys.
+
