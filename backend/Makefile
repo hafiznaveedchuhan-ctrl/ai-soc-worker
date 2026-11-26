@@ -104,8 +104,14 @@ up-live: ## Start all services with wazuh-mcp in LIVE mode (reads the Wazuh lab 
 
 lab-up: ## Start the lab TARGET (sshd + Wazuh agent) on the Wazuh lab network (lab must run)
 	docker compose -f lab/compose.yaml up -d --build lab-target
-lab-bruteforce: ## Make ~12 failed SSH logins on lab-target -> real Wazuh alerts (sshd 5710/5760/5763)
+lab-bruteforce: ## Make 12 failed SSH logins on lab-target -> real Wazuh alerts (5710, 5503, 5712 brute force, 5551)
 	docker compose -f lab/compose.yaml --profile attack run --rm lab-attacker
+lab-alerts: ## FREE: newest Wazuh alerts as our app sees them (agent -> wazuh-mcp -> indexer). MINUTES=15
+	docker exec -i -e MINUTES=$(or $(MINUTES),15) ai-soc-agent-service-1 python - < lab/show_alerts.py
+demo-live: ## FREE: brute-force lab-target, wait for Wazuh, then list the new alerts (needs lab + up-live + lab-up)
+	$(MAKE) lab-bruteforce
+	@echo "waiting 45 s for the Wazuh manager to analyse the logs..."; sleep 45
+	$(MAKE) lab-alerts MINUTES=3
 lab-adduser: ## Create a local user on lab-target -> real Wazuh alert (new user, rule 5902)
 	docker compose -f lab/compose.yaml exec lab-target useradd -m "lab-$$(date +%s)"
 lab-down: ## Stop ONLY our lab target (never touches the Wazuh lab itself)

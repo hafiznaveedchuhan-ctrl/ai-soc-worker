@@ -179,6 +179,9 @@ def build_agents(
         "follow-up checks (account privilege, later activity, raw-log corroboration, business context) "
         "do NOT make a note needs_info: give the verdict the criteria support and list those checks in "
         "missing_info as next steps for the human. "
+        "CITATIONS FIELD: `citations` holds ONLY handbook stable_ids returned by ask_handbook (they look "
+        "like 'knowledge/linux-auth/ssh-failed-password'). Never put 'not in this record', a URL or "
+        "free text there; if the handbook gave none, leave it empty and say so in the summary. "
         "final_decision_by is always 'human'." + COMMON,
         model=model_for("triage"),
         tools=[

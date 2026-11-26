@@ -9,13 +9,17 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Literal, Self
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from soc_shared.models._base import StrictModel, ValueModel
 from soc_shared.models.ksor import STABLE_ID_PATTERN
 
 MITRE_ID_PATTERN = r"^T\d{4}(\.\d{3})?$"
 FINAL_LINE = "Final decision: human analyst"
+
+
+def _is_absence(text: str) -> bool:
+    return text.strip().strip(".\"'").lower() == "not in this record"
 
 
 class Verdict(StrEnum):
@@ -81,6 +85,16 @@ class TriageNote(StrictModel):
     escalate_reason: str | None = None
     missing_info: list[str] = Field(default_factory=list)
     final_decision_by: Literal["human"] = "human"
+
+    @field_validator("citations", mode="before")
+    @classmethod
+    def _drop_absence_phrase(cls, value: object) -> object:
+        # "not in this record" means NO citation; it is not an ID. Models sometimes write it in the
+        # list (live triage 2026-11-26, sshd 5712). Drop it here; rule (c) below still demands a
+        # real stable_id for any verdict or escalation, so nothing unsafe gets through.
+        if isinstance(value, list):
+            return [v for v in value if not (isinstance(v, str) and _is_absence(v))]
+        return value
 
     @model_validator(mode="after")
     def _check_rules(self) -> Self:
