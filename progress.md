@@ -737,7 +737,7 @@ Unchanged since session 4 (R6c / P3). Ledger $2.56.
 
 ## Pending / blocked (reason + who acts: Naveed or Claude)
 - Naveed: verify VERIFY 12 rows 7–8 in the widget; merge the PR; rotate keys.
-- Handbook session: alert list + hide Triage for `user`.
+- Handbook session: alert list + hide Triage for `user` = DONE in handbook PR #33 (mocked tests); Naveed merges it.
 - Claude: teach in baby steps; "handbook unavailable" text; Neon for the Docker gateway.
 
 ## Eval results so far (numbers)

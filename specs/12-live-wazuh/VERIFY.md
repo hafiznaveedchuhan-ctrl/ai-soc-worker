@@ -22,7 +22,7 @@ cd ~/ai-soc/soc-worker/backend && make lab-up                         # lab-targ
 | 5 | `make lab-adduser` then `make lab-alerts MINUTES=5` | rule **5902** "New user added to the system" |
 | 6 | Browser https://localhost (admin / SecretPassword) → Threat Hunting → Events → `agent.name:lab-target` | the same alerts |
 | 7 | `curl -s http://127.0.0.1:8000/alerts` | `{"detail":"missing bearer token"}` 401 (staff token → 200) |
-| 8 | Widget → Triage tab (admin login) → alert id from step 4 → Triage (**PAID, ~$0.016, 2–4 min**) | a note like §4.3 |
+| 8 | Widget → Triage tab (admin login) → "Recent lab alerts" list (handbook PR #33) → click the 5712 row (fills the id only) → Triage (**PAID, ~$0.016, 2–4 min**) | a note like §4.3 |
 
 ## 2. Edge cases to try
 - Stop the Wazuh lab (`docker compose stop` in single-node) → `make lab-alerts` / `/alerts` → 502 "alerts unavailable".
