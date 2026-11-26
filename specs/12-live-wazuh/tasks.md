@@ -14,4 +14,4 @@ Legend: [x] done · ⬆ = commit + push (merged-branch guard first)
 | [x] T12-08 | Fix found in live Triage: citations clean-up + prompt line + 2 tests | FR-12-10 | tests pass |
 | [x] T12-09 | Live Triage of the 5712 alert (PAID, "haan" 2026-11-26) | FR-12-10 | see VERIFY |
 | [x] T12-10 | ADR-0014, SDD files, VERIFY, progress, PHR-0019, PR ⬆ | — | PR open |
-| [x] T12-11 | Handbook prompt written (`specs/HANDBOOK-ALERTS-PROMPT.txt`); the widget build itself runs in the handbook session | FR-12-06 | prompt given |
+| [x] T12-11 | Handbook prompt written (`specs/HANDBOOK-ALERTS-PROMPT.txt`); widget built in handbook PR #33 (`feat/07-lab-alerts`, mocked tests unit 14/14, e2e 32+1 skip) | FR-12-06 | done (handbook) |
