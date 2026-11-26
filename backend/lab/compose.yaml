@@ -8,9 +8,12 @@ services:
     hostname: lab-target
     networks: [wazuh-lab]
     restart: unless-stopped
+    # Keeps the agent's enrollment key across rebuilds. Without it a new container must re-enroll as
+    # "lab-target", and the manager refuses a same-name agent for 1 h after the old one disconnected.
+    volumes: [lab-target-keys:/lab-keys]
 
-  # One-shot "attacker": tries wrong SSH passwords against lab-target (sshd rules 5710/5760, then
-  # brute force 5763 / level 10). Run with: make lab-bruteforce
+  # One-shot "attacker": tries wrong SSH passwords against lab-target (rules 5710 + PAM 5503, then
+  # brute force 5712 + 5551, level 10). Run with: make lab-bruteforce
   lab-attacker:
     image: debian:bookworm-slim
     profiles: [attack]
@@ -20,9 +23,11 @@ services:
       - >
         apt-get update -qq && apt-get install -y -qq sshpass openssh-client >/dev/null &&
         for i in $$(seq 1 ${ATTEMPTS:-12}); do
-          sshpass -p "wrong-$$i" ssh -o StrictHostKeyChecking=no -o ConnectTimeout=3
-            -o PreferredAuthentications=password ${LAB_USER:-admin}@lab-target true 2>/dev/null || true;
+          sshpass -p "wrong-$$i" ssh -o StrictHostKeyChecking=no -o ConnectTimeout=3 -o PreferredAuthentications=password ${LAB_USER:-admin}@lab-target true 2>/dev/null || true;
         done; echo "sent ${ATTEMPTS:-12} failed logins as ${LAB_USER:-admin}"
+
+volumes:
+  lab-target-keys:
 
 networks:
   wazuh-lab:

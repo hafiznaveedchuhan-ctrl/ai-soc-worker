@@ -145,3 +145,20 @@ def test_to_text_needs_info_and_web_sources() -> None:
 def test_benign_tp_display() -> None:
     assert Verdict.BENIGN_TP.display == "benign TP"
     assert "Verdict (suggested): benign TP" in note(verdict_suggestion="benign_TP").to_text()
+
+
+def test_absence_phrase_in_citations_is_dropped() -> None:
+    """Live triage 2026-11-26 (sshd 5712): the model wrote 'not in this record' into citations."""
+    n = note(citations=["not in this record", "knowledge/linux-auth/ssh-failed-password"])
+    assert n.citations == ["knowledge/linux-auth/ssh-failed-password"]
+
+
+def test_absence_phrase_alone_still_needs_a_real_citation_for_a_verdict() -> None:
+    with pytest.raises(ValidationError, match="at least one KSOR citation"):
+        note(citations=["Not in this record."])
+    n = note(
+        citations=["not in this record"],
+        verdict_suggestion=Verdict.NEEDS_INFO,
+        missing_info=["handbook guidance for this rule"],
+    )
+    assert n.citations == []

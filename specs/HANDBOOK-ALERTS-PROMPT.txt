@@ -1,0 +1,34 @@
+HANDBOOK SESSION PROMPT — widget "Recent lab alerts" list + hide Triage for role `user`
+(written by the soc-worker session 6, 2026-11-26, feature 12 / ADR-0013 + ADR-0014. Naveed pastes this into the
+handbook Claude Code session. soc-worker is READ ONLY from the handbook repo.)
+
+CONTEXT
+- soc-worker now reads REAL alerts from the local Wazuh lab (LIVE mode, `make up-live` in soc-worker/backend).
+- New FREE endpoint on the gateway (no LLM call):
+    GET http://127.0.0.1:8000/alerts?hours=24&min_level=3&limit=20
+    Authorization: Bearer <the same Auth0 access token the widget already sends>
+  Roles: analyst/admin → 200. Role `user` → 403 "this action needs the analyst role". Bad ranges → 422
+  (hours 1-720, min_level 0-15, limit 1-100). Wazuh lab down → 502 "alerts unavailable".
+  200 body:
+    {"count": 2, "alerts": [
+      {"id": "1795675687.6788", "timestamp": "2026-11-26T06:48:3x.xxxZ", "rule_id": "5712",
+       "rule_level": 10, "rule_description": "sshd: brute force trying to get access to the system. Non existent user.",
+       "agent_name": "lab-target"}, ...]}
+  `id` is exactly what POST /triage/{alert_id} expects.
+
+WHAT TO BUILD (Feature 07 follow-up, small)
+1. Triage tab: above the alert-id input, a "Recent lab alerts" list from GET /alerts.
+   - Each row: time (local), level badge (>=10 red, 7-9 amber, else grey), rule_id, description, agent_name.
+   - Clicking a row fills the alert-id input. It does NOT start Triage (Triage is PAID; the analyst clicks Triage).
+   - A "Refresh" button; no auto-polling.
+   - Errors: 403 → hide the list; 502 → "Wazuh lab is not running (soc-worker: make up-live)"; others → the
+     existing error component.
+2. Role `user` (ADR-0013): hide (or disable with a tooltip "needs the analyst role") the Triage tab. Read the role
+   from GET /me (already called). Ask stays visible for everyone.
+3. Types in system/site/lib/soc-api/types.ts; a `listAlerts({hours, minLevel, limit})` in lib/soc-api/index.ts.
+4. Tests (mocked, free): list renders, click fills the input without calling /triage, 403 hides the list,
+   502 shows the lab hint, `user` sees no Triage tab.
+
+RULES
+- No paid call in tests. Never print .env. Roman Urdu, short, to Naveed. Follow the handbook's own SDD flow
+  (spec/plan/tasks → Naveed "approved" before code).
