@@ -50,8 +50,11 @@ jobs:
         if: always()
         run: |
           for d in oracle faulty paid hosted; do
-            for m in futureagi/reports/$d/*.md; do [ -f "$m" ] && { echo "### $d"; sed -n '1,14p' "$m"; echo; } >> "$GITHUB_STEP_SUMMARY"; done
+            for m in futureagi/reports/$d/*.md; do
+              if [ -f "$m" ]; then { echo "## $d"; cat "$m"; echo; } >> "$GITHUB_STEP_SUMMARY"; fi
+            done
           done
+          true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
