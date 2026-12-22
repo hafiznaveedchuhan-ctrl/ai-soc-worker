@@ -1,6 +1,6 @@
 name: Future AGI evals
 
-# Scores the recorded triage notes with Future AGI evals (ai-evaluation) and the
+# Scores the triage notes from real-model (paid) eval runs with Future AGI evals (ai-evaluation) and the
 # project's no-hallucination guard checks. No OpenAI call is made.
 # Hosted Future AGI judge runs only when FI_API_KEY and FI_SECRET_KEY repo secrets exist.
 
@@ -31,10 +31,6 @@ jobs:
         run: pip install -r futureagi/requirements.txt pytest
       - name: Unit tests (good notes pass, hallucinated and rule-breaking notes fail)
         run: python -m pytest -q futureagi/tests
-      - name: Score the oracle recording (expected answers)
-        run: python futureagi/eval_triage_notes.py --recording backend/evals/recordings/dry/oracle-alerts.jsonl $IDS --out futureagi/reports/oracle
-      - name: Score the faulty recording (a deliberately bad agent; low scores expected)
-        run: python futureagi/eval_triage_notes.py --recording backend/evals/recordings/dry/faulty-alerts.jsonl $IDS --out futureagi/reports/faulty
       - name: Score every paid (real model) recording
         run: |
           for f in backend/evals/recordings/paid/*-alerts.jsonl; do
@@ -49,7 +45,7 @@ jobs:
       - name: Job summary
         if: always()
         run: |
-          for d in oracle faulty paid hosted; do
+          for d in paid hosted; do
             for m in futureagi/reports/$d/*.md; do
               if [ -f "$m" ]; then { echo "## $d"; cat "$m"; echo; } >> "$GITHUB_STEP_SUMMARY"; fi
             done
