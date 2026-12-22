@@ -63,4 +63,4 @@ A note passes only if **all** of these pass:
 2. `human_final_decision`: `final_decision_by` must be `human`.
 3. `evidence_has_source`: no evidence fact without a source.
 4. `citations_exist_in_handbook`: every citation is a real KSOR handbook id.
-5. `mitre_ids_known`: every MITRE id is one the handbook covers.
+5. `mitre_ids_known`: every MITRE id is one the handbook covers or the Wazuh rule itself carries.
