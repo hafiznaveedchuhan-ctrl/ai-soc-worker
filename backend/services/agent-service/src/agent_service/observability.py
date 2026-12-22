@@ -12,6 +12,7 @@ Opt-in and safe by default:
 
 from __future__ import annotations
 
+import importlib
 import logging
 import os
 
@@ -26,23 +27,28 @@ def setup_futureagi_tracing() -> bool:
         log.info("Future AGI tracing off (FI_API_KEY / FI_SECRET_KEY not set)")
         return False
     try:
-        from fi_instrumentation import register
-        from fi_instrumentation.fi_types import ProjectType
-        from traceai_openai_agents import OpenAIAgentsInstrumentor
+        # imported by name: the packages are optional and not in uv.lock
+        otel = importlib.import_module("fi_instrumentation")
+        fi_types = importlib.import_module("fi_instrumentation.fi_types")
+        traceai = importlib.import_module("traceai_openai_agents")
     except ImportError:
-        log.warning("Future AGI keys are set but packages are missing: "
-                    "uv pip install -r ../futureagi/requirements.txt")
+        log.warning(
+            "Future AGI keys are set but packages are missing: "
+            "uv pip install -r ../futureagi/requirements.txt"
+        )
         return False
 
-    try:
-        provider = register(
+    try:  # pragma: no cover - needs the Future AGI service
+        provider = otel.register(
             project_name=PROJECT_NAME,
-            project_type=ProjectType.OBSERVE,
+            project_type=fi_types.ProjectType.OBSERVE,
             verbose=False,
         )
-        OpenAIAgentsInstrumentor().instrument(tracer_provider=provider, exclusive_processor=False)
-    except Exception:  # tracing must never stop the triage service
+        traceai.OpenAIAgentsInstrumentor().instrument(
+            tracer_provider=provider, exclusive_processor=False
+        )
+    except Exception:  # pragma: no cover - tracing must never stop the triage service
         log.exception("Future AGI tracing could not start; continuing without it")
         return False
-    log.info("Future AGI tracing on, project %s", PROJECT_NAME)
-    return True
+    log.info("Future AGI tracing on, project %s", PROJECT_NAME)  # pragma: no cover
+    return True  # pragma: no cover
