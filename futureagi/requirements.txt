@@ -1,0 +1,6 @@
+# Future AGI (Future AGI Hacks): tracing + evals. Kept out of uv.lock on purpose,
+# so the normal build and CI stay unchanged. Install into the backend env:
+#   cd backend && uv pip install -r ../futureagi/requirements.txt
+ai-evaluation>=1.1.0
+fi-instrumentation-otel>=1.5.2
+traceai-openai-agents>=0.1.8
