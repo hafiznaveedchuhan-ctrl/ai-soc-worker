@@ -16,13 +16,21 @@ that run Wazuh and have no 24/7 senior analyst.
 
 ## What the agent does
 
-For one alert it writes a **cited triage note**: summary, evidence (each fact with its
-source), labelled inferences, MITRE ids, a suggested verdict (TP / FP / needs_info),
-severity, whether to escalate, and what information is missing.
+Two repos work together, joined by one MCP URL:
 
-- **Triage Agent** stays in control and uses tools: the SOC handbook (KSOR, a governed
-  knowledge base served over MCP), IP reputation (public IPs only), the Wazuh alert (read-only MCP),
-  and a research agent for trusted cyber sources.
+| Repo | What it is |
+|---|---|
+| `ai-soc-handbook` | The cyber security **KSOR** (Knowledge System of Record): governed markdown knowledge (playbooks, Windows and Linux event guides, Wazuh rule maps, false-positive patterns, escalation policy), its **MCP server**, and the KSOR embeddings in **Neon Postgres** for retrieval. The MCP door answers from the record with citations and declines when the record does not cover the question. |
+| `ai-soc-worker` (this repo) | The **AI workers**. The handbook's MCP URL goes in the worker's `.env` (`handbook_mcp_url`), so the agents retrieve answers from the KSOR, plus trusted web search for what the handbook does not cover. |
+
+For one Wazuh alert the worker writes a **cited triage note**: summary, evidence (each fact
+with its source), labelled inferences, MITRE ids, a suggested verdict (TP / FP / needs_info),
+severity, whether to escalate, and what information is missing. It also answers analyst
+questions (`/ask`) from the KSOR.
+
+- **Triage Agent** stays in control and uses tools: the SOC handbook agent (KSOR over MCP),
+  IP reputation (public IPs only), the Wazuh alert (read-only MCP) and a research agent for
+  trusted cyber sources.
 - **Scope Guard** (input guardrail) declines anything off-topic before any tool or cost.
 - **Note Reviewer** (output guardrail) blocks a note that breaks the rules.
 - **Masking before every LLM call:** users, hosts and IPs become `<USER-1>`, `<HOST-2>`, `<IP-3>`.
@@ -45,18 +53,40 @@ Architecture: [`backend/docs/architecture.md`](backend/docs/architecture.md).
 - **Tracing:** [`observability.py`](backend/services/agent-service/src/agent_service/observability.py),
   started first in `python -m agent_service`. Project `ai-soc-triage-copilot` (Observe).
 - **Evals:** [`futureagi/eval_triage_notes.py`](futureagi/eval_triage_notes.py) scores the
-  40-alert eval set (oracle, faulty and real-model recordings). GitHub workflow
+  triage notes from every real-model run of the 40-alert eval set. GitHub workflow
   `Future AGI evals` runs it on every change and publishes the reports.
 - Details and commands: [`futureagi/README.md`](futureagi/README.md).
 
 ## Results
 
-| Recording | Notes passed | faithfulness | hallucination_score | claim_support |
-|---|---|---|---|---|
-| Sample (2 good, 2 bad) | 2/4: both bad notes caught | 0.667 | 0.623 | 0.469 |
+Future AGI evals on the real-model (paid) runs of the 40-alert eval set. Skipped = the run
+returned no note (error or budget stop), so there was nothing to score.
 
-Full reports from the 40-alert eval set: see the latest run of the `Future AGI evals`
-workflow (artifact `future-agi-eval-reports`) and `futureagi/reports/`.
+| Run | Notes passed / scored | faithfulness | hallucination_score | claim_support |
+|---|---|---|---|---|
+| 2026-11-13 (3ad7c88) | 22 / 28 | 0.736 | 0.729 | 0.560 |
+| 2026-11-18 (8ffc5bf) | 26 / 33 | 0.632 | 0.628 | 0.440 |
+| 2026-11-18 (12a8cf9, newest) | 24 / 31 | 0.614 | 0.620 | 0.423 |
+
+Guard checks on every scored note of these runs: human final decision 100%, evidence with a
+source 100%, citations that exist in the handbook 100%, MITRE ids the handbook or the rule
+covers 100%. Sample check: both planted bad notes (one hallucinated, one breaking the rules) are caught.
+
+## One thing we fixed because an eval showed it was wrong
+
+Alert **EV-A021** (Windows 4672, special privileges for `LAB\adm-frank`) failed `faithfulness`
+in every real run. The note said the log showed a *different* user than the event fields, an
+"account mismatch" that is not in the alert: both name the same person.
+
+Comparing the note with the raw alert led to the masking step, not the model. The log line ends with a full stop,
+`...new logon: LAB\adm-frank.`, and the DOMAIN\user pattern took the dot as part of the name.
+So `adm-frank.` got a second token (`<USER-2>`) next to `adm-frank` (`<USER-1>`), and the model,
+seeing two different tokens, reported a mismatch.
+
+Fix: [`patterns.py`](backend/packages/soc-shared/src/soc_shared/masking/patterns.py), the user
+part can no longer end in a dot. Regression test:
+[`test_masking_domain_user.py`](backend/packages/soc-shared/tests/test_masking_domain_user.py).
+The eval also showed what to keep: no invented citations and no note without a human final decision.
 
 ## Setup another team can follow
 
