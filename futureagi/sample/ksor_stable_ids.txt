@@ -1,0 +1,8 @@
+# sample of the handbook ids (full list: backend/evals/data/reference/ksor_stable_ids.txt)
+knowledge/linux-auth/ssh-failed-password
+knowledge/playbooks/brute-force
+knowledge/playbooks/success-after-failures
+knowledge/rules-map/escalation-policy
+knowledge/rules-map/severity-model
+knowledge/wazuh/sshd-rules-reference
+knowledge/windows-events/event-4625
