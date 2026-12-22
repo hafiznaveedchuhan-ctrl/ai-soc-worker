@@ -13,7 +13,7 @@ matching eval alerts, then checks every triage note two ways:
    - final_decision_by must be "human"   (the agent never decides)
    - every evidence fact names a source   (no unsourced facts)
    - every citation is a real KSOR handbook id   (no invented citations)
-   - every MITRE id is one the handbook knows    (no invented techniques)
+   - every MITRE id is one the handbook covers or the Wazuh rule carries
 
 A note PASSES only if all Future AGI evals pass and all guard checks pass.
 Read-only: makes no model call unless --hosted is given (then only Future AGI's judge).
@@ -104,10 +104,12 @@ def alert_context(alert: dict) -> str:
         f"Agent {agent.get('name')} ({agent.get('ip')}).",
         f"Time {alert.get('timestamp')}.",
         f"Log: {alert.get('full_log', '')}",
-        "Data: " + json.dumps(alert.get("data", {}), ensure_ascii=False),
     ]
+    # every other field of the alert (data, syscheck, ip_context, ...) is ground truth too
+    rest = {k: v for k, v in alert.items() if k not in ("id", "rule", "agent", "timestamp", "full_log")}
+    parts.append("Fields: " + json.dumps(rest, ensure_ascii=False))
     ids: dict[str, str] = {}
-    _identity_values(alert.get("data", {}), ids)
+    _identity_values(rest, ids)
     name = agent.get("name")
     if name:
         ids[name] = "HOST"
@@ -123,7 +125,8 @@ def note_claims(note: dict) -> str:
     return mask_like_agent("\n".join([note.get("summary", "")] + facts).strip(), {})
 
 
-def guard_checks(note: dict, ksor_ids: set[str] | None, mitre_ids: set[str] | None) -> dict:
+def guard_checks(note: dict, ksor_ids: set[str] | None, mitre_ids: set[str] | None,
+                 alert: dict | None = None) -> dict:
     checks: dict[str, dict] = {}
     checks["human_final_decision"] = {
         "passed": note.get("final_decision_by") == "human",
@@ -135,7 +138,9 @@ def guard_checks(note: dict, ksor_ids: set[str] | None, mitre_ids: set[str] | No
         bad = [c for c in note.get("citations", []) if c not in ksor_ids]
         checks["citations_exist_in_handbook"] = {"passed": not bad, "detail": f"unknown={bad}"}
     if mitre_ids is not None:
-        bad = [m for m in note.get("mitre_ids", []) if m not in mitre_ids]
+        # allowed: ids the handbook covers, plus ids the Wazuh rule itself carries
+        allowed = mitre_ids | set(((alert or {}).get("rule", {}).get("mitre") or {}).get("id", []))
+        bad = [m for m in note.get("mitre_ids", []) if m not in allowed]
         checks["mitre_ids_known"] = {"passed": not bad, "detail": f"unknown={bad}"}
     return checks
 
@@ -203,7 +208,7 @@ def main(argv: list[str] | None = None) -> int:
         evals = run_local_evals(claims, ctx, thresholds)
         if a.hosted:
             evals["fi_detect_hallucination"] = run_hosted_eval(claims, ctx, alerts[aid].get("full_log", ""))
-        guards = guard_checks(note, ksor_ids, mitre_ids)
+        guards = guard_checks(note, ksor_ids, mitre_ids, alerts[aid])
         passed = all(e["passed"] for e in evals.values()) and all(g["passed"] for g in guards.values())
         cost = sum(u.get("cost_usd", 0) for u in run.get("usage") or [])
         rows.append({
