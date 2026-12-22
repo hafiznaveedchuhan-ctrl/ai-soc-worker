@@ -3,6 +3,7 @@ SQLite in memory; dev auth and real RS256 JWTs (local key, fake JWKS). No networ
 
 import json
 import time
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -312,8 +313,20 @@ def test_alembic_migration_matches_models(tmp_path: Path, monkeypatch: pytest.Mo
     command.check(cfg)  # raises if the models and the migrations disagree
 
 
-async def test_recent_alerts_list_for_staff_only(tmp_path: Path) -> None:
+async def test_recent_alerts_list_for_staff_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Feature 12: the widget's Triage list. Summaries only, analyst/admin only, no LLM call."""
+
+    class _FrozenClock:
+        """The fixture alerts are from November 2026: pin "now" so the 720-hour window
+        still covers them (the test used to fail once the fixtures were 30 days old)."""
+
+        @staticmethod
+        def now(tz: object = None) -> datetime:
+            return datetime(2026, 11, 20, tzinfo=UTC)
+
+    monkeypatch.setattr("api_gateway.app.datetime", _FrozenClock)
     c, _ = gateway(tmp_path, {})
     async with c:
         r = await c.get("/alerts?hours=720&min_level=10&limit=5", headers=DEV)
