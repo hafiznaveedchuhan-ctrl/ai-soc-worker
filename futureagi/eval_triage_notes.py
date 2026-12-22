@@ -40,6 +40,10 @@ from pathlib import Path
 warnings.filterwarnings("ignore")
 
 LOCAL_EVALS = ("faithfulness", "hallucination_score", "claim_support")
+# A note passes an eval when its score reaches this bar. claim_support is reported but
+# does not gate by default: it scores each claim's support strength, and short masked
+# notes ("<USER-1> on <HOST-2>") score low on it even when every claim is true.
+DEFAULT_THRESHOLDS = {"faithfulness": 0.5, "hallucination_score": 0.5, "claim_support": 0.0}
 
 
 def load_ids(path: str | None) -> set[str] | None:
@@ -136,13 +140,15 @@ def guard_checks(note: dict, ksor_ids: set[str] | None, mitre_ids: set[str] | No
     return checks
 
 
-def run_local_evals(claims: str, context: str) -> dict:
+def run_local_evals(claims: str, context: str, thresholds: dict[str, float]) -> dict:
     from fi.evals import evaluate
 
     out = {}
     for name in LOCAL_EVALS:
         r = evaluate(name, output=claims, context=context, engine="local")
-        out[name] = {"score": r.score, "passed": bool(r.passed), "reason": (r.reason or r.error or "")[:160]}
+        score = r.score if r.score is not None else 0.0
+        out[name] = {"score": round(score, 4), "passed": score >= thresholds[name],
+                     "reason": (r.reason or r.error or "")[:160]}
     return out
 
 
@@ -163,11 +169,18 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--hosted", action="store_true", help="also run Future AGI's hosted judge (needs FI keys)")
     ap.add_argument("--min-pass-rate", type=float, default=0.0, help="exit 1 if pass rate is below this (0..1)")
     ap.add_argument("--out", default="futureagi/reports", help="report folder")
+    ap.add_argument("--threshold", action="append", default=[], metavar="EVAL=SCORE",
+                    help="pass bar for one eval, e.g. --threshold claim_support=0.3 (repeatable)")
     a = ap.parse_args(argv)
 
     if a.hosted and not (os.environ.get("FI_API_KEY") and os.environ.get("FI_SECRET_KEY")):
         print("--hosted needs FI_API_KEY and FI_SECRET_KEY in the environment", file=sys.stderr)
         return 2
+
+    thresholds = dict(DEFAULT_THRESHOLDS)
+    for item in a.threshold:
+        k, v = item.split("=", 1)
+        thresholds[k.strip()] = float(v)
 
     alerts = {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in Path(a.alerts).glob("*.json")}
     ksor_ids, mitre_ids = load_ids(a.ksor_ids), load_ids(a.mitre_ids)
@@ -187,7 +200,7 @@ def main(argv: list[str] | None = None) -> int:
             continue
         ctx = alert_context(alerts[aid])
         claims = note_claims(note)
-        evals = run_local_evals(claims, ctx)
+        evals = run_local_evals(claims, ctx, thresholds)
         if a.hosted:
             evals["fi_detect_hallucination"] = run_hosted_eval(claims, ctx, alerts[aid].get("full_log", ""))
         guards = guard_checks(note, ksor_ids, mitre_ids)
@@ -209,6 +222,7 @@ def main(argv: list[str] | None = None) -> int:
     summary = {
         "recording": a.recording, "notes": n, "scored": len(scored), "passed": n_pass,
         "pass_rate": round(n_pass / max(n, 1), 3),
+        "thresholds": thresholds,
         "avg_scores": {k: avg(k) for k in LOCAL_EVALS},
         "guard_pass_rate": guard_rate,
         "total_cost_usd": round(sum(r.get("cost_usd", 0) for r in scored), 4),
@@ -217,8 +231,10 @@ def main(argv: list[str] | None = None) -> int:
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d-%H%M")
-    (out / f"{stamp}-fi-eval.json").write_text(json.dumps({"summary": summary, "rows": rows}, indent=2), encoding="utf-8")
+    name = f"{Path(a.recording).stem}-fi-eval"
+    (out / f"{name}.json").write_text(json.dumps({"summary": summary, "rows": rows}, indent=2), encoding="utf-8")
     md = [f"# Future AGI eval report, {stamp} UTC", "", f"Recording: `{a.recording}`", "",
+          "Pass bars: " + ", ".join(f"{k} >= {v}" for k, v in thresholds.items()), "",
           f"**{n_pass}/{n} notes passed ({summary['pass_rate']:.0%})**", "",
           "| Eval / check | Average score or pass rate |", "|---|---|"]
     md += [f"| Future AGI `{k}` | {v} |" for k, v in summary["avg_scores"].items()]
@@ -232,10 +248,10 @@ def main(argv: list[str] | None = None) -> int:
         e = r["evals"]
         md.append(f"| {r['alert_id']} | {'yes' if r['passed'] else 'NO'} | {e['faithfulness']['score']} | "
                   f"{e['hallucination_score']['score']} | {e['claim_support']['score']} | {', '.join(failed) or '-'} |")
-    (out / f"{stamp}-fi-eval.md").write_text("\n".join(md) + "\n", encoding="utf-8")
+    (out / f"{name}.md").write_text("\n".join(md) + "\n", encoding="utf-8")
 
     print(json.dumps(summary, indent=2))
-    print(f"report: {out / (stamp + '-fi-eval.md')}")
+    print(f"report: {out / (name + '.md')}")
     return 1 if summary["pass_rate"] < a.min_pass_rate else 0
 
 
