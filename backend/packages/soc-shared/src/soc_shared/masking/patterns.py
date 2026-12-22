@@ -15,8 +15,11 @@ EMAIL_RE = re.compile(
 
 # DOMAIN\user — DOMAIN is a NetBIOS-style upper-case name, so "Program Files\Microsoft" or
 # "C:\Windows\System32" (paths) do not match; the user part must not continue as a path.
+# The user never ends in ".": "logon: LAB\adm-frank." is the user adm-frank, not "adm-frank."
+# (a sentence-ending period used to give the same person a second <USER-n> token, and the
+# model then reported a non-existent "account mismatch" — found by the Future AGI evals).
 DOMAIN_USER_RE = re.compile(
-    r"(?<![\w\\/:.-])(?P<domain>[A-Z0-9][A-Z0-9-]{0,14})\\(?P<user>[A-Za-z0-9._$-]{1,64})(?![\w\\$.-])"
+    r"(?<![\w\\/:.-])(?P<domain>[A-Z0-9][A-Z0-9-]{0,14})\\(?P<user>[A-Za-z0-9._$-]{0,63}[A-Za-z0-9_$-])(?![\w\\$-]|\.[\w\\$-])"
 )
 
 IPV6_CANDIDATE_RE = re.compile(
