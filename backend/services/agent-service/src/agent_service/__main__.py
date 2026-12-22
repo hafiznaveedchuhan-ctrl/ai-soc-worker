@@ -2,6 +2,7 @@
 
 Uses REAL models (paid); the gateway decides when to call it.
 Needs OPENAI_API_KEY and AGENT_INTERNAL_TOKEN.
+Optional: FI_API_KEY + FI_SECRET_KEY turn on Future AGI tracing (see observability.py).
 """
 
 import os
@@ -13,12 +14,14 @@ from agent_service.api import create_app
 from agent_service.budget import Ledger
 from agent_service.deps import Deps, McpEnrichment, McpKsor, McpWazuh, TavilySearch
 from agent_service.flows import FlowConfig
+from agent_service.observability import setup_futureagi_tracing
 from agent_service.settings import AgentSettings
 
 
 def main() -> None:
     import httpx
 
+    setup_futureagi_tracing()  # no-op unless FI keys are set (Future AGI Hacks)
     s = AgentSettings()
     token = os.environ.get("AGENT_INTERNAL_TOKEN", "")
     if not token:
