@@ -80,6 +80,22 @@ def _identity_values(node, out: dict[str, str]) -> None:
             _identity_values(v, out)
 
 
+def _flatten(node, prefix: str = ""):
+    """Yield (dotted.key, value) pairs as plain text, so values keep their real
+    characters (no JSON escaping of backslashes in Windows paths)."""
+    if isinstance(node, dict):
+        for k, v in node.items():
+            yield from _flatten(v, f"{prefix}.{k}" if prefix else str(k))
+    elif isinstance(node, list):
+        if all(not isinstance(x, (dict, list)) for x in node):
+            yield prefix, ", ".join(str(x) for x in node)
+        else:
+            for i, v in enumerate(node):
+                yield from _flatten(v, f"{prefix}[{i}]")
+    else:
+        yield prefix, node
+
+
 def mask_like_agent(text: str, identities: dict[str, str]) -> str:
     """The agent only ever sees MASKED alerts (<USER-1>, <IP-2> ...). To compare the note
     with the raw alert fairly, mask both sides the same simple way: every IP -> IP,
@@ -97,17 +113,21 @@ def alert_context(alert: dict) -> str:
     says come from the alert itself."""
     rule = alert.get("rule", {})
     agent = alert.get("agent", {})
+    mitre = ", ".join((rule.get("mitre") or {}).get("id", []))
     parts = [
-        f"Rule {rule.get('id')} level {rule.get('level')}: {rule.get('description')}.",
-        f"Groups: {', '.join(rule.get('groups', []))}.",
-        f"MITRE: {', '.join((rule.get('mitre') or {}).get('id', []))}.",
-        f"Agent {agent.get('name')} ({agent.get('ip')}).",
-        f"Time {alert.get('timestamp')}.",
+        f"Rule {rule.get('id')} level {rule.get('level')}: {rule.get('description')}",
+        f"Groups: {', '.join(rule.get('groups', []))}",
+        f"MITRE: {mitre}" if mitre else "",
+        f"Agent {agent.get('name')}" + (f" ({agent['ip']})" if agent.get("ip") else ""),
+        f"Time {alert.get('timestamp')}",
         f"Log: {alert.get('full_log', '')}",
     ]
     # every other field of the alert (data, syscheck, ip_context, ...) is ground truth too
     rest = {k: v for k, v in alert.items() if k not in ("id", "rule", "agent", "timestamp", "full_log")}
-    parts.append("Fields: " + json.dumps(rest, ensure_ascii=False))
+    # None / empty values are left out: words like "none" read as negations to the
+    # word-overlap checker and would flag true notes as contradictions
+    parts += [f"{k}: {v}" for k, v in _flatten(rest) if v not in (None, "", [])]
+    parts = [p for p in parts if p]
     ids: dict[str, str] = {}
     _identity_values(rest, ids)
     name = agent.get("name")
