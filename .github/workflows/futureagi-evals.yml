@@ -1,0 +1,59 @@
+name: Future AGI evals
+
+# Scores the recorded triage notes with Future AGI evals (ai-evaluation) and the
+# project's no-hallucination guard checks. No OpenAI call is made.
+# Hosted Future AGI judge runs only when FI_API_KEY and FI_SECRET_KEY repo secrets exist.
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ["futureagi/**", "backend/evals/recordings/**", ".github/workflows/futureagi-evals.yml"]
+  pull_request:
+    paths: ["futureagi/**", "backend/evals/recordings/**", ".github/workflows/futureagi-evals.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      FI_API_KEY: ${{ secrets.FI_API_KEY }}
+      FI_SECRET_KEY: ${{ secrets.FI_SECRET_KEY }}
+      IDS: --alerts backend/evals/data/alerts --ksor-ids backend/evals/data/reference/ksor_stable_ids.txt --mitre-ids backend/evals/data/reference/ksor_mitre_ids.txt
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Future AGI eval packages
+        run: pip install -r futureagi/requirements.txt pytest
+      - name: Unit tests (good notes pass, hallucinated and rule-breaking notes fail)
+        run: python -m pytest -q futureagi/tests
+      - name: Score the oracle recording (expected answers)
+        run: python futureagi/eval_triage_notes.py --recording backend/evals/recordings/dry/oracle-alerts.jsonl $IDS --out futureagi/reports/oracle
+      - name: Score the faulty recording (a deliberately bad agent; low scores expected)
+        run: python futureagi/eval_triage_notes.py --recording backend/evals/recordings/dry/faulty-alerts.jsonl $IDS --out futureagi/reports/faulty
+      - name: Score every paid (real model) recording
+        run: |
+          for f in backend/evals/recordings/paid/*-alerts.jsonl; do
+            echo "== $f"
+            python futureagi/eval_triage_notes.py --recording "$f" $IDS --out futureagi/reports/paid
+          done
+      - name: Hosted Future AGI judge on the newest paid run (only with FI secrets)
+        if: ${{ env.FI_API_KEY != '' && env.FI_SECRET_KEY != '' }}
+        run: |
+          f=$(ls backend/evals/recordings/paid/*-alerts.jsonl | sort | tail -1)
+          python futureagi/eval_triage_notes.py --recording "$f" $IDS --hosted --limit 10 --out futureagi/reports/hosted
+      - name: Job summary
+        if: always()
+        run: |
+          for d in oracle faulty paid hosted; do
+            for m in futureagi/reports/$d/*.md; do [ -f "$m" ] && { echo "### $d"; sed -n '1,14p' "$m"; echo; } >> "$GITHUB_STEP_SUMMARY"; done
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: future-agi-eval-reports
+          path: futureagi/reports/
