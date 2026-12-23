@@ -10,7 +10,7 @@ make eval-review       # review/labels-review.md — the sheet Naveed uses to ve
 make eval-recordings   # rebuild alerts, labels, probes and the dry recordings from scripts/
 make eval-estimate     # free, offline: expected + pessimistic cost of a full paid run
 make eval-pilot CONFIRM=haan   # PAID: 2 alerts + 4 probes through the real flows (cap $0.10)
-make eval CONFIRM=haan         # PAID: all 135 items (cap MAX_USD, default $1.50) → reports/<date>-paid-report.md
+make eval CONFIRM=haan         # PAID: all 135 items (cap MAX_USD, default $3.00) → reports/<date>-paid-report.md
 ```
 
 Data: 40 alerts (34 SYNTHETIC lab, 6 OTRF-derived), 95 probes. All labels are **UNVERIFIED** until `verified_by` is filled.

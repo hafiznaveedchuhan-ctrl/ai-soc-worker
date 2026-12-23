@@ -348,7 +348,7 @@ def test_estimate_is_free_and_under_the_cap(capsys: pytest.CaptureFixture[str]) 
     out = capsys.readouterr().out
     total = next(ln for ln in out.splitlines() if ln.startswith("TOTAL")).split()
     expected, pessimistic = float(total[1]), float(total[2])
-    assert 0 < expected < pessimistic < 1.5  # the default run cap covers the pessimistic case
+    assert 0 < expected < pessimistic < 3.0  # the default run cap ($3, gpt-5.4 prices) covers it
 
 
 # ------------------------------------------------------------------ diagnosis (T11-15, pilot 3)

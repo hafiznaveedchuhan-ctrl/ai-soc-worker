@@ -11,6 +11,8 @@ BACKEND = Path(__file__).resolve().parents[4]
 # USD per 1M tokens (input, output) — developers.openai.com/api/docs/pricing,
 # checked 2026-11-12 (ADR-0003).
 DEFAULT_PRICES: dict[str, tuple[float, float]] = {
+    "gpt-5.4-nano": (0.20, 1.25),
+    "gpt-5.4-mini": (0.75, 4.50),
     "gpt-5-nano": (0.05, 0.40),
     "gpt-5-mini": (0.25, 2.00),
     "gpt-4o-mini": (0.15, 0.60),
@@ -20,15 +22,15 @@ DEFAULT_PRICES: dict[str, tuple[float, float]] = {
 class AgentSettings(BaseServiceSettings):
     model_config = SettingsConfigDict(env_prefix="AGENT_", env_file=None, extra="ignore")
 
-    model_default: str = "gpt-5-nano"  # the smallest current OpenAI model (ADR-0003)
+    model_default: str = "gpt-5.4-nano"  # the smallest current OpenAI model (ADR-0003)
     # ADR-0012 (2026-11-18): gpt-5-nano chose needs_info for 19/32 TP/benign notes (R5).
-    model_triage: str | None = "gpt-5-mini"
+    model_triage: str | None = "gpt-5.4-mini"
     model_router: str | None = None  # the /ask router agent (triage_agent); default model
     model_handbook: str | None = None
     model_research: str | None = None
     # ADR-0011 (2026-11-13): the scope classifier on gpt-5-nano let 9/30 out-of-scope questions
     # through (R5+P1). ONE agent upgraded per constitution VI.2; the rest stay on model_default.
-    model_scope: str | None = "gpt-5-mini"
+    model_scope: str | None = "gpt-5.4-mini"
     model_reviewer: str | None = None
     prices: dict[str, tuple[float, float]] = Field(default_factory=lambda: dict(DEFAULT_PRICES))
 
