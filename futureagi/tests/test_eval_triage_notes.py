@@ -51,3 +51,15 @@ def test_masking_alignment():
     ctx = ev.alert_context(alert)
     assert "alice" not in ctx and "203.0.113.45" not in ctx
     assert "USER" in ctx and "IP" in ctx
+
+
+def test_hosted_judge_gets_masked_log():
+    # The hosted judge must see the same masking as the note, or it reads
+    # IP / USER / HOST placeholders as invented facts.
+    alerts = Path(__file__).resolve().parents[1] / "sample" / "alerts"
+    a1 = json.loads((alerts / "EV-A001.json").read_text(encoding="utf-8"))
+    a2 = json.loads((alerts / "EV-A002.json").read_text(encoding="utf-8"))
+    m1, m2 = ev.masked_log(a1), ev.masked_log(a2)
+    assert "alice" not in m1 and "203.0.113.45" not in m1
+    assert "HOST\\USER" in m1 and "from IP" in m1
+    assert "198.51.100.77" not in m2 and "lab-srv02" not in m2
