@@ -22,7 +22,7 @@ DEFAULT_PRICES: dict[str, tuple[float, float]] = {
 class AgentSettings(BaseServiceSettings):
     model_config = SettingsConfigDict(env_prefix="AGENT_", env_file=None, extra="ignore")
 
-    model_default: str = "gpt-5.4-nano"  # the smallest current OpenAI model (ADR-0003)
+    model_default: str = "gpt-5.4-mini"  # the smallest current OpenAI model (ADR-0003)
     # ADR-0012 (2026-11-18): gpt-5-nano chose needs_info for 19/32 TP/benign notes (R5).
     model_triage: str | None = "gpt-5.4-mini"
     model_router: str | None = None  # the /ask router agent (triage_agent); default model
