@@ -90,6 +90,6 @@ def test_blank_model_line_in_env_means_default(tmp_path: Path) -> None:
         s.model_for("handbook")
         == s.model_for("reviewer")
         == s.model_for("router")
-        == "gpt-5.4-nano"
+        == "gpt-5.4-mini"
     )
     assert s.model_for("scope") == "gpt-5.4-mini"  # ADR-0011: blank line = the (upgraded) default
