@@ -128,12 +128,25 @@ def alert_context(alert: dict) -> str:
     # word-overlap checker and would flag true notes as contradictions
     parts += [f"{k}: {v}" for k, v in _flatten(rest) if v not in (None, "", [])]
     parts = [p for p in parts if p]
+    return mask_like_agent("\n".join(parts), alert_identities(alert))
+
+
+def alert_identities(alert: dict) -> dict[str, str]:
+    """Raw user / host / domain names in the alert, mapped to USER or HOST."""
+    rest = {k: v for k, v in alert.items() if k not in ("id", "rule", "agent", "timestamp", "full_log")}
     ids: dict[str, str] = {}
     _identity_values(rest, ids)
-    name = agent.get("name")
+    name = (alert.get("agent") or {}).get("name")
     if name:
         ids[name] = "HOST"
-    return mask_like_agent("\n".join(parts), ids)
+    return ids
+
+
+def masked_log(alert: dict) -> str:
+    """The alert's raw log, masked the same way as the context and the note. The hosted
+    judge gets this as its input, so it does not read our privacy masking (IP, USER,
+    HOST in place of real values) as invented facts."""
+    return mask_like_agent(alert.get("full_log", ""), alert_identities(alert))
 
 
 def note_claims(note: dict) -> str:
@@ -227,7 +240,7 @@ def main(argv: list[str] | None = None) -> int:
         claims = note_claims(note)
         evals = run_local_evals(claims, ctx, thresholds)
         if a.hosted:
-            evals["fi_detect_hallucination"] = run_hosted_eval(claims, ctx, alerts[aid].get("full_log", ""))
+            evals["fi_detect_hallucination"] = run_hosted_eval(claims, ctx, masked_log(alerts[aid]))
         guards = guard_checks(note, ksor_ids, mitre_ids, alerts[aid])
         passed = all(e["passed"] for e in evals.values()) and all(g["passed"] for g in guards.values())
         cost = sum(u.get("cost_usd", 0) for u in run.get("usage") or [])
