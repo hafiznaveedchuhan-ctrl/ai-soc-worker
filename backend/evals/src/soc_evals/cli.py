@@ -254,7 +254,7 @@ def main(argv: list[str] | None = None) -> int:
     paid.add_argument("--only", choices=["all", "alerts", "probes"], default="all")
     paid.add_argument("--ids", default="", help="comma-separated EV-A…/EV-P… ids")
     paid.add_argument("--limit", type=int, default=None, help="max items per kind")
-    paid.add_argument("--max-usd", type=float, default=1.50, help="run-wide spend cap")
+    paid.add_argument("--max-usd", type=float, default=3.00, help="run-wide spend cap")
     paid.add_argument("--export-traces", action="store_true")
     paid.add_argument("--resume", default="", help="journal stem of an interrupted run")
     paid.add_argument("--concurrency", type=int, default=5, help="items in flight (1 = one by one)")
