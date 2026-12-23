@@ -63,3 +63,11 @@ def test_hosted_judge_gets_masked_log():
     assert "alice" not in m1 and "203.0.113.45" not in m1
     assert "HOST\\USER" in m1 and "from IP" in m1
     assert "198.51.100.77" not in m2 and "lab-srv02" not in m2
+
+
+def test_well_known_accounts_stay_unmasked():
+    # The worker never masks built-in accounts like root, so the eval must not either.
+    alerts = Path(__file__).resolve().parents[1] / "sample" / "alerts"
+    a2 = json.loads((alerts / "EV-A002.json").read_text(encoding="utf-8"))
+    assert "Failed password for root from IP" in ev.masked_log(a2)
+    assert "root" in ev.alert_context(a2)
