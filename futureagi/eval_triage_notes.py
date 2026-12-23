@@ -62,13 +62,22 @@ PLACEHOLDER = re.compile(r"<([A-Z]+)-\d+>")
 USER_KEYS = re.compile(r"user|account", re.I)
 HOST_KEYS = re.compile(r"domain|computer|host|workstation", re.I)
 NOT_FROM_HANDBOOK = ("knowledge/",)
+# Built-in accounts and groups the worker keeps UNMASKED (same list as
+# soc_shared.masking.patterns.WELL_KNOWN_PRINCIPALS). Masking them here too would make
+# a true note ("failed password for root") look like an invented fact.
+WELL_KNOWN_PRINCIPALS = frozenset(s.casefold() for s in (
+    "SYSTEM", "LOCAL SERVICE", "NETWORK SERVICE", "ANONYMOUS LOGON", "Administrator",
+    "Guest", "DefaultAccount", "krbtgt", "root", "Administrators", "Domain Admins",
+    "Enterprise Admins", "Schema Admins", "Backup Operators", "Remote Desktop Users",
+    "Users", "-", ""))
 
 
 def _identity_values(node, out: dict[str, str]) -> None:
     """Collect raw identity values (user names, host / domain names) from the alert."""
     if isinstance(node, dict):
         for k, v in node.items():
-            if isinstance(v, str) and v and not IPV4.fullmatch(v):
+            if isinstance(v, str) and v and not IPV4.fullmatch(v) \
+                    and v.strip().casefold() not in WELL_KNOWN_PRINCIPALS:
                 if USER_KEYS.search(k) and "provider" not in k.lower():
                     out[v] = "USER"
                 elif HOST_KEYS.search(k):
