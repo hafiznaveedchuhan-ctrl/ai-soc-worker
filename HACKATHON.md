@@ -57,6 +57,20 @@ Architecture: [`backend/docs/architecture.md`](backend/docs/architecture.md).
   `Future AGI evals` runs it on every change and publishes the reports.
 - Details and commands: [`futureagi/README.md`](futureagi/README.md).
 
+### Tracing in the Future AGI dashboard
+
+A live `/v1/triage` run (alert EV-A003, 2026-12-23) as Future AGI Observe shows it: one trace per
+triage, with the coordinator, the handbook agent and the note reviewer as separate agents, and
+every tool call (`get_alert`, `ip_reputation`, `ask_handbook` -> `ksor_search`) as its own span.
+
+![Future AGI traces list](futureagi/screenshots/futureagi-traces-list.jpg)
+
+![Future AGI trace tree and agent graph](futureagi/screenshots/futureagi-trace-agents.jpg)
+
+The traces also caught two real setup problems on the way, which we fixed:
+`model_not_found` (OpenAI retired gpt-5-mini/nano for new keys, so all agents now default to
+`gpt-5.4-mini`, PRs #58/#59) and a handbook lookup that timed out.
+
 ## Results
 
 Future AGI evals on the real-model (paid) runs of the 40-alert eval set. Skipped = the run
@@ -93,10 +107,12 @@ The eval also showed what to keep: no invented citations and no note without a h
 ```bash
 git clone <this repo> && cd ai-soc-worker/backend
 make dev                                          # uv sync --all-packages
-uv pip install -r ../futureagi/requirements.txt   # Future AGI packages
+uv pip install fi-instrumentation-otel traceai-openai-agents   # tracing (keeps worker versions)
+uv venv ~/fi-venv && uv pip install --python ~/fi-venv ai-evaluation   # evals in their own venv
 cp .env.example .env                              # add OPENAI_API_KEY, FI_API_KEY, FI_SECRET_KEY
 make check                                        # lint + types + tests
-python ../futureagi/eval_triage_notes.py --recording ../futureagi/sample/recording.jsonl \
+export $(grep -E '^FI_(API|SECRET)_KEY=' .env | xargs)
+~/fi-venv/bin/python ../futureagi/eval_triage_notes.py --recording ../futureagi/sample/recording.jsonl \
   --alerts ../futureagi/sample/alerts --ksor-ids ../futureagi/sample/ksor_stable_ids.txt \
   --mitre-ids ../futureagi/sample/ksor_mitre_ids.txt
 ```
