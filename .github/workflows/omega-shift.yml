@@ -1,0 +1,29 @@
+# Track 1 (Omega): the shift must finish after being stopped halfway. Keyless: offline writer, fixture alerts.
+name: omega-shift
+
+on:
+  pull_request:
+    paths: ["omega/**", "backend/evals/data/alerts/**", ".github/workflows/omega-shift.yml"]
+  push:
+    branches: [main]
+    paths: ["omega/**", "backend/evals/data/alerts/**", ".github/workflows/omega-shift.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  stop-and-resume:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: omega
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.18"
+      - run: npm ci
+      - run: npm test
+      - name: Stop-and-resume demo
+        run: npm run demo
