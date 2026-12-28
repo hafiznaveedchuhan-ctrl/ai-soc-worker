@@ -40,3 +40,7 @@ openai expense/
 
 # Wazuh lab CA (public cert, but machine-specific; copied from the indexer container)
 backend/lab/certs/
+
+# Omega shift (Track 1): node packages and local run state (state holds the analyst's unmasked notes)
+omega/node_modules/
+omega/.shift-state/
