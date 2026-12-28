@@ -1,7 +1,7 @@
 # Future AGI Hacks submission: AI SOC Triage Copilot
 
 **Track:** 02, Engineering at enterprise scale (an on-call agent that reads alerts and suggests the first step)
-**Built with:** OpenAI Agents SDK, MCP, FastAPI, Python 3.12, uv, Docker, Wazuh, **Future AGI traceAI + ai-evaluation**
+**Built with:** OpenAI Agents SDK, **Future AGI Omega** (Track 1, `omega/`), MCP, FastAPI, Python 3.12, uv, Docker, Wazuh, **Future AGI traceAI + ai-evaluation**
 
 ## The problem
 
@@ -37,6 +37,22 @@ questions (`/ask`) from the KSOR.
 - **A human always makes the final decision.** The escalation ticket tool needs human approval.
 
 Architecture: [`backend/docs/architecture.md`](backend/docs/architecture.md).
+
+## Track 1 (Omega): the shift always finishes
+
+The same worker also runs on **Omega**, Future AGI's runtime for long-running agents, in [`omega/`](omega/README.md).
+The job is a SOC analyst's shift: a queue of Wazuh alerts, each needing a cited, reviewed triage note.
+Each alert is one Omega workflow (`fetch_and_mask -> ip_reputation -> handbook_search -> write_note -> review_note`),
+and every finished step is checkpointed to disk before the next starts.
+
+Stop it halfway (Ctrl+C or `kill -9`), give it a new alert while it is down, and `resume` finishes the whole
+job: finished alerts are not run again, and the cut-off alert continues at the step where it stopped.
+It reuses this repo's Wazuh, enrichment and handbook MCP servers, and its masking matches the Python masking
+on all 40 eval alerts (tested).
+
+```bash
+cd omega && npm ci && npm test && npm run demo   # no keys needed; the demo kills the shift and resumes it
+```
 
 ## How it avoids hallucination (theme for every track)
 
